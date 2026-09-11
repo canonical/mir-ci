@@ -1,0 +1,58 @@
+apt-get update
+apt-get install -y --no-install-recommends \
+  ca-certificates \
+  ffmpeg \
+  fonts-noto-color-emoji \
+  git \
+  libwayland-dev \
+  pkg-config \
+  pluma \
+  python3-livereload \
+  pre-commit \
+  qt6-wayland \
+  qterminal \
+  qtwayland5 \
+  snapd \
+  tree \
+  xvfb
+
+# Activate the environment in all shells (this includes 'setup-project' and 'workshop shell/exec')
+cat <<'EOF' > /etc/profile.d/mir-ci.sh
+export UV_PROJECT_ENVIRONMENT="$HOME/mir-ci-venv"
+[ -d "${UV_PROJECT_ENVIRONMENT}" ] && source ${UV_PROJECT_ENVIRONMENT}/bin/activate
+EOF
+
+# Mount the 'mir_ci' folder in '$HOME' to let YARF access the suite
+cat <<'EOF' > /etc/systemd/system/home-workshop-mir_ci.mount
+[Unit]
+Description=Bind mount mir-ci package source into workspace
+
+[Mount]
+What=/project/mir-ci/mir_ci
+Where=/home/workshop/mir_ci
+Type=none
+Options=bind
+DirectoryMode=0755
+TimeoutSec=30
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# Expose the pytest temp directory
+cat <<'EOF' > /etc/systemd/system/pytest-temp.service
+[Unit]
+Description=Pytest temp directory
+After=network.target
+
+[Service]
+Type=simple
+ExecStartPre=/bin/mkdir --parents /home/workshop/pytest-temp
+ExecStart=/bin/sh -c '/usr/bin/livereload --host $( hostname -f ) --port 8001 /home/workshop/pytest-temp'
+
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
