@@ -15,5 +15,5 @@ apt-get install -y --no-install-recommends \
 
 cat <<'EOF' > /etc/profile.d/mir-ci.sh
 export UV_PROJECT_ENVIRONMENT="$HOME/mir-ci-venv"
-source ${UV_PROJECT_ENVIRONMENT}/bin/activate
+[ -d "${UV_PROJECT_ENVIRONMENT}" ] && source ${UV_PROJECT_ENVIRONMENT}/bin/activate
 EOF
