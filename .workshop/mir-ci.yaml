@@ -30,6 +30,7 @@ actions:
   # Forward any pytest argument, e.g. `workshop run mir-ci -- test -k ubuntu_frame`.
   test: |
     cd /project/mir-ci/mir_ci
+    python3 -m pytest --deps "$@"
     xvfb-run -a python3 -m pytest "$@"
 
   # Run the test suite's own self tests.
