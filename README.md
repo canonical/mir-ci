@@ -17,7 +17,7 @@ The projects tested are:
 The recommended way to run `mir-ci` is inside a
 [Workshop](https://ubuntu.com/workshop/docs/) container, which wraps the project
 and its dependencies into an LXD container. A ready-made
-[`workshop.yaml`](./workshop.yaml) is included.
+[`.workshop/mir-ci.yaml`](./.workshop/mir-ci.yaml) is included.
 
 ### Install Workshop
 
@@ -39,20 +39,20 @@ workshop launch
 This creates an Ubuntu 26.04 container with the project bind-mounted at
 `/project` and builds the virtual environment automatically.
 
-Install any dependencies not pre-seeded in the image with the `deps` action
-(re-run it after adding a test that needs new dependencies):
-
+Install the dependencies needed by the tests with the `deps` action
+(re-run it after adding a test that needs new dependencies). The `test` action
+does this automatically before running the tests:
 ```sh
 workshop run mir-ci -- deps                  # all tests
 workshop run mir-ci -- deps -k ubuntu_frame  # a subset
 ```
 
 > [!NOTE]
-> The server and application snaps are pre-seeded and wired up in the image, so
-> the tests they back run without a separate `deps` step. A snap that can't be
-> installed headless (e.g. `mir-kiosk`, which needs a VT) is skipped. The
-> environment uses a uv-managed Python 3.12, as some suites need `rpaframework`,
-> which doesn't support the Python 3.14 in Ubuntu 26.04.
+> The server and application snaps are installed by the `deps` action rather
+> than pre-seeded in the image. A snap that can't be installed headless (e.g.
+> `mir-kiosk`, which needs a VT) is skipped. The environment uses a uv-managed
+> Python 3.12, as some suites need `rpaframework`, which doesn't support the
+> Python 3.14 in Ubuntu 26.04.
 
 ### Run the tests
 
