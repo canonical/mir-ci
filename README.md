@@ -42,6 +42,7 @@ This creates an Ubuntu 26.04 container with the project bind-mounted at
 Install the dependencies needed by the tests with the `deps` action
 (re-run it after adding a test that needs new dependencies). The `test` action
 does this automatically before running the tests:
+
 ```sh
 workshop run mir-ci -- deps                  # all tests
 workshop run mir-ci -- deps -k ubuntu_frame  # a subset
