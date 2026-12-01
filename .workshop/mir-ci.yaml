@@ -6,8 +6,7 @@ base: ubuntu@26.04
 # - The `uv` SDK manages the Python interpreter and the test harness. Some
 #   runtime `--deps` (e.g. `rpaframework`) require Python <3.14, so the harness
 #   runs against a uv-managed Python 3.12 rather than the 3.14 in Ubuntu 26.04.
-# - The `project-deps` SDK installs the system packages the build and tests need
-#   and pre-seeds the server/application snaps into the base image.
+# - The `project-deps` SDK installs the system packages the build and tests need.
 sdks:
   - name: uv
   - name: project-deps
@@ -30,6 +29,7 @@ actions:
   # Forward any pytest argument, e.g. `workshop run mir-ci -- test -k ubuntu_frame`.
   test: |
     cd /project/mir-ci/mir_ci
+    python3 -m pytest --deps "$@"
     xvfb-run -a python3 -m pytest "$@"
 
   # Run the test suite's own self tests.
