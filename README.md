@@ -49,8 +49,7 @@ workshop run mir-ci -- deps -k ubuntu_frame  # a subset
 ```
 
 > [!NOTE]
-> The server and application snaps are installed by the `deps` action rather
-> than pre-seeded in the image. A snap that can't be installed headless (e.g.
+> The server and application snaps are installed by the `deps` action. A snap that can't be installed headless (e.g.
 > `mir-kiosk`, which needs a VT) is skipped. The environment uses a uv-managed
 > Python 3.12, as some suites need `rpaframework`, which doesn't support the
 > Python 3.14 in Ubuntu 26.04.
