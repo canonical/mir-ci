@@ -116,7 +116,7 @@ class Program(Benchmarkable):
                 {
                     k: v
                     for k, v in os.environ.items()
-                    if k in ("DISPLAY", "XAUTHORITY", "PATH", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
+                    if k in ("DISPLAY", "XAUTHORITY", "PATH", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "MIR_PIN_COMPOSITING_TO")
                     or k.startswith("MIR_SERVER_")
                 },
                 **self.env,
