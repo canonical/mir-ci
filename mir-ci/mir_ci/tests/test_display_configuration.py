@@ -1,3 +1,4 @@
+import itertools
 from unittest.mock import ANY, Mock
 
 import pytest
@@ -21,8 +22,7 @@ class TestDisplayConfiguration:
             await await_call(on_scale, ANY, ANY)
             data = server.read_config()
 
-            card = data["layouts"]["default"]["cards"][0]
-            for v in card.values():
+            for v in itertools.chain.from_iterable(c.values() for c in data["layouts"]["default"]["cards"]):
                 if type(v) is dict:
                     v["scale"] = 2
                     # FIXME: overlapping displays of different scale cause Mir to crash
@@ -41,8 +41,7 @@ class TestDisplayConfiguration:
             await await_call(on_geometry, ANY, ANY, ANY, ANY, ANY, ANY, ANY, ANY, ANY)
             data = server.read_config()
 
-            card = data["layouts"]["default"]["cards"][0]
-            for v in card.values():
+            for v in itertools.chain.from_iterable(c.values() for c in data["layouts"]["default"]["cards"]):
                 if type(v) is dict:
                     v["position"] = [10, 20]
                     break
