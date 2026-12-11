@@ -76,9 +76,10 @@ class TestScale:
         )
         output_watcher = OutputWatcher(server_instance.display_name)
 
-        async with server_instance, output_watcher, server_instance.program(App(APP_PATH, AppType.deb)):
-            await asyncio.wait_for(output_watcher.wait_done(), timeout=5.0)
-            assert output_watcher.mode is not None, "Failed to get output mode from compositor"
+        async with server_instance:
+            with output_watcher:
+                await asyncio.wait_for(output_watcher.wait_done(), timeout=5.0)
+                assert output_watcher.mode is not None, "Failed to get output mode from compositor"
 
             assets = collect_assets(
                 "wayland", ("kvm", "osk"), "scale", VARIANT / "{0}/{0}x{1}".format(*output_watcher.mode)
@@ -88,5 +89,5 @@ class TestScale:
                 App(("robot", "-d", tmp_path, "--log", robot_log, "--variable", f"SCALE:{scale}", tmp_path))
             )
 
-            async with robot:
+            async with server_instance.program(App(APP_PATH, AppType.deb)), robot:
                 await robot.wait(120)

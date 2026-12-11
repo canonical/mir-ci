@@ -68,16 +68,15 @@ class TestOSK:
         )
         output_watcher = OutputWatcher(server_instance.display_name)
 
-        async with server_instance, output_watcher, server_instance.program(app) as app, server_instance.program(
-            osk
-        ) as osk:
-            await asyncio.wait_for(output_watcher.wait_done(), timeout=5.0)
-            assert output_watcher.mode is not None, "Failed to get output mode from compositor"
+        async with server_instance:
+            async with output_watcher:
+                await asyncio.wait_for(output_watcher.wait_done(), timeout=5.0)
+                assert output_watcher.mode is not None, "Failed to get output mode from compositor"
 
             assets = collect_assets(
                 "wayland", ("kvm", "osk"), "osk", VARIANT / "{0}/{0}x{1}".format(*output_watcher.mode)
             )
             tuple((tmp_path / k).symlink_to(v) for k, v in assets.items())
             robot = server_instance.program(App(("robot", "-d", tmp_path, "--log", robot_log, tmp_path)))
-            async with robot:
+            async with server_instance.program(app) as app, server_instance.program(osk) as osk, robot:
                 await robot.wait(120)
