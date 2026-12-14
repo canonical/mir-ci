@@ -77,7 +77,7 @@ class TestScale:
         output_watcher = OutputWatcher(server_instance.display_name)
 
         async with server_instance:
-            with output_watcher:
+            async with output_watcher:
                 await asyncio.wait_for(output_watcher.wait_done(), timeout=5.0)
                 assert output_watcher.mode is not None, "Failed to get output mode from compositor"
 
