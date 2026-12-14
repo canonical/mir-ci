@@ -22,7 +22,7 @@ repos:
   hooks:
   - id: actionlint
 - repo: https://github.com/psf/black
-  rev: 258e7dbf348bc23cb70b8cdf693481c04634ebcc  # frozen: 26.10.1
+  rev: d90b523343f036139c25bec90a5f3cc13945b33f  # frozen: 26.12.0
   hooks:
   - id: black
     args: [--line-length=120]
@@ -76,7 +76,7 @@ repos:
     exclude: ^mir-ci/readme.md$
 
 - repo: https://github.com/jackdewinter/pymarkdown
-  rev: 4b13b0235c9921966e8093b46948041075c80460  # frozen: v0.9.42
+  rev: adad1d22b1c3a0b3ee44af9bcd9de89c8fbc8ee6  # frozen: v0.9.43
   hooks:
   - id: pymarkdown
     alias: pymarkdown-fix
