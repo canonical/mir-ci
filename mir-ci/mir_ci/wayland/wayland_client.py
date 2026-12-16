@@ -19,7 +19,7 @@ class WaylandClient:
             self.display.read()
             self.display.dispatch(block=False)
         except Exception as e:
-            asyncio.get_event_loop().remove_writer(self.display.get_fd())
+            asyncio.get_event_loop().remove_reader(self.display.get_fd())
             raise e
 
     def timestamp(self) -> int:
@@ -45,14 +45,14 @@ class WaylandClient:
             registry.dispatcher["global"] = self.registry_global
             self.display.roundtrip()
             self.connected()
-            asyncio.get_event_loop().add_writer(self.display.get_fd(), self._dispatch)
+            asyncio.get_event_loop().add_reader(self.display.get_fd(), self._dispatch)
             return self
         except Exception as e:
             await self.disconnect()
             raise e
 
     async def disconnect(self) -> None:
-        asyncio.get_event_loop().remove_writer(self.display.get_fd())
+        asyncio.get_event_loop().remove_reader(self.display.get_fd())
         self.display.roundtrip()
         self.display.disconnect()
         self.disconnected()
