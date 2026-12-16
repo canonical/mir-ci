@@ -69,7 +69,6 @@ repos:
   hooks:
   - id: snapper
     files: \.md$
-    exclude: ^\.kb/agents\.md$
     args:
     - --max-width=150
     - --clause-breaks

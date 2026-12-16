@@ -1,7 +1,7 @@
 # mir-ci
 
-`mir-ci` contains integration tests for Mir-based projects, covering specific
-applications, output scaling, on-screen keyboards, drag and drop, and more.
+`mir-ci` contains integration tests for Mir-based projects, covering specific applications, output scaling, on-screen keyboards, drag and drop,
+and more.
 
 The projects tested are:
 
@@ -14,10 +14,9 @@ The projects tested are:
 
 ## Running the tests
 
-The recommended way to run `mir-ci` is inside a
-[Workshop](https://ubuntu.com/workshop/docs/) container, which wraps the project
-and its dependencies into an LXD container. A ready-made
-[`.workshop/mir-ci.yaml`](./.workshop/mir-ci.yaml) is included.
+The recommended way to run `mir-ci` is inside a [Workshop](https://ubuntu.com/workshop/docs/) container,
+which wraps the project and its dependencies into an LXD container.
+A ready-made [`.workshop/mir-ci.yaml`](./.workshop/mir-ci.yaml) is included.
 
 ### Install Workshop
 
@@ -36,12 +35,10 @@ cd mir-ci
 workshop launch
 ```
 
-This creates an Ubuntu 26.04 container with the project bind-mounted at
-`/project` and builds the virtual environment automatically.
+This creates an Ubuntu 26.04 container with the project bind-mounted at `/project` and builds the virtual environment automatically.
 
-Install the dependencies needed by the tests with the `deps` action
-(re-run it after adding a test that needs new dependencies). The `test` action
-does this automatically before running the tests:
+Install the dependencies needed by the tests with the `deps` action (re-run it after adding a test that needs new dependencies).
+The `test` action does this automatically before running the tests:
 
 ```sh
 workshop run mir-ci -- deps                  # all tests
@@ -49,15 +46,16 @@ workshop run mir-ci -- deps -k ubuntu_frame  # a subset
 ```
 
 > [!NOTE]
-> The server and application snaps are installed by the `deps` action. A snap that can't be installed headless (e.g.
-> `mir-kiosk`, which needs a VT) is skipped. The environment uses a uv-managed
+> The server and application snaps are installed by the `deps` action.
+> A snap that can't be installed headless (e.g.
+> `mir-kiosk`, which needs a VT) is skipped.
+> The environment uses a uv-managed
 > Python 3.12, as some suites need `rpaframework`, which doesn't support the
 > Python 3.14 in Ubuntu 26.04.
 
 ### Run the tests
 
-The `test` action runs the suite inside Xvfb; extra arguments are forwarded to
-`pytest`:
+The `test` action runs the suite inside Xvfb; extra arguments are forwarded to `pytest`:
 
 ```sh
 workshop run mir-ci -- test                          # everything
