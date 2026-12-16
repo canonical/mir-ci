@@ -1,31 +1,12 @@
 import asyncio
-import ctypes
 import mmap
 import os
-import stat
 from typing import Any, Dict, Optional
 
 from .protocols import WlOutput, WlShm, ZwlrScreencopyFrameV1, ZwlrScreencopyManagerV1
 from .protocols.wayland import WlBufferProxy, WlOutputProxy, WlShmProxy
 from .protocols.wlr_screencopy_unstable_v1 import ZwlrScreencopyFrameV1Proxy, ZwlrScreencopyManagerV1Proxy
 from .wayland_client import WaylandClient
-
-libc = ctypes.cdll.LoadLibrary(None)  # type: ignore
-shm_counter = 0
-
-
-def shm_open() -> int:
-    global shm_counter
-    shm_counter += 1
-    name = f"/frame-test-{os.getpid()}-{shm_counter}"
-    c_name = name.encode("utf-8")
-    oflag = ctypes.c_int(os.O_RDWR | os.O_CREAT | os.O_EXCL)
-    mode = ctypes.c_ushort(stat.S_IRUSR | stat.S_IWUSR)
-    open_result: int = libc.shm_open(c_name, oflag, mode)
-    assert open_result >= 0, f"Error {open_result} opening SHM file {name}: {os.strerror(ctypes.get_errno())}"
-    unlink_result = libc.shm_unlink(c_name)
-    assert unlink_result >= 0, f"Error {unlink_result} unlinking SHM file {name}: {os.strerror(ctypes.get_errno())}"
-    return open_result
 
 
 class ScreencopyTracker(WaylandClient):
@@ -42,6 +23,7 @@ class ScreencopyTracker(WaylandClient):
         self.buffer: Optional[WlBufferProxy] = None
         self.shm_data: Optional[mmap.mmap] = None
         self.frame_count = 0
+        self._frame_ready_event = asyncio.Event()
         self.total_damage = 0
         self.buffer_width = 0
         self.buffer_height = 0
@@ -79,11 +61,13 @@ class ScreencopyTracker(WaylandClient):
         self.buffer_size = buffer_size
         if self.buffer is None:
             assert self.shm is not None, "SHM not created"
-            fd = shm_open()
-            os.ftruncate(fd, buffer_size)
-            self.shm_data = mmap.mmap(fd, buffer_size)
-            shm_pool = self.shm.create_pool(fd, buffer_size)
-            libc.close(fd)
+            fd = os.memfd_create("mir-ci-screencopy", os.MFD_CLOEXEC)
+            try:
+                os.ftruncate(fd, buffer_size)
+                self.shm_data = mmap.mmap(fd, buffer_size)
+                shm_pool = self.shm.create_pool(fd, buffer_size)
+            finally:
+                os.close(fd)
             self.buffer = shm_pool.create_buffer(0, width, height, stride, format)
             shm_pool.destroy()
 
@@ -95,6 +79,7 @@ class ScreencopyTracker(WaylandClient):
 
     def _frame_ready(self, frame, tv_sec_hi, tv_sec_lo, tv_nsec) -> None:
         self.frame_count += 1
+        self._frame_ready_event.set()
         self.frame_flags = self.pending_flags
         self.pending_flags = ScreencopyTracker.FRAME_FLAGS(0)
         self.total_damage += self.pending_damage if self.pending_damage else (self.buffer_width * self.buffer_height)
@@ -103,6 +88,11 @@ class ScreencopyTracker(WaylandClient):
         if self.display is not None:
             self.copy_frame(False)
             self.display.flush()
+
+    async def wait_for_frame(self, after: int = 0) -> None:
+        while self.frame_count <= after:
+            self._frame_ready_event.clear()
+            await self._frame_ready_event.wait()
 
     def copy_frame(self, is_initial: bool) -> None:
         assert self.screencopy_manager is not None, f"{ZwlrScreencopyManagerV1.name} not supported"

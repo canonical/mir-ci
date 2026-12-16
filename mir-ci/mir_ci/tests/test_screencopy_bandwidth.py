@@ -25,6 +25,28 @@ def _record_properties(fixture, server, tracker, min_frames):
 
 @pytest.mark.performance
 class TestScreencopyBandwidth:
+    @pytest.mark.deps(debs=("pluma",))
+    @pytest.mark.parametrize("server", servers.servers(servers.ServerCap.SCREENCOPY))
+    async def test_frame_changes_when_app_appears(self, server) -> None:
+        server = DisplayServer(server, add_extensions=ScreencopyTracker.required_extensions)
+        tracker = ScreencopyTracker(server.display_name)
+
+        async def wait_for_changed_frame(initial_frame: bytes, frame_count: int) -> None:
+            while True:
+                await tracker.wait_for_frame(frame_count)
+                assert tracker.shm_data is not None
+                if tracker.shm_data[:] != initial_frame:
+                    return
+                frame_count = tracker.frame_count
+
+        async with server, tracker:
+            await asyncio.wait_for(tracker.wait_for_frame(), timeout=5)
+            assert tracker.shm_data is not None
+            initial_frame = tracker.shm_data[:]
+            frame_count = tracker.frame_count
+            async with server.program(App(("pluma",))):
+                await asyncio.wait_for(wait_for_changed_frame(initial_frame, frame_count), timeout=5)
+
     @pytest.mark.parametrize("server", servers.servers(servers.ServerCap.SCREENCOPY))
     @pytest.mark.parametrize(
         "app",

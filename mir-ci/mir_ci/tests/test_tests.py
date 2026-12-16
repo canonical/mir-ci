@@ -1,6 +1,7 @@
 import asyncio
 import os
 import random
+import socket
 import time
 from collections import OrderedDict
 from contextlib import suppress
@@ -16,12 +17,156 @@ from mir_ci.program.display_server import DisplayServer
 from mir_ci.program.program import Program
 from mir_ci.wayland.output_watcher import OutputWatcher
 from mir_ci.wayland.protocols import WlOutput
+from mir_ci.wayland.screencopy_tracker import ScreencopyTracker
 
 
 def _async_return(mock=None):
     f = asyncio.Future()
     f.set_result(mock or MagicMock())
     return f
+
+
+@pytest.mark.self
+class TestScreencopyTracker:
+    @pytest.mark.parametrize("found", (True, False))
+    async def test_match_zero_timeout_checks_current_frame(self, found):
+        screencopy_module = pytest.importorskip("mir_ci.tests.robot.platforms.wayland.Screencopy")
+        image_error = pytest.importorskip("RPA.recognition.templates").ImageNotFoundError
+        screen = screencopy_module.Screencopy()
+        screen.frame_count = 1
+        screen.connect = AsyncMock()
+        screen.grab_screenshot = AsyncMock(return_value=(1, "screenshot"))
+        screen._log_failed_match = Mock()
+        region = Mock(left=1, top=2, right=3, bottom=4)
+        screen._rpa_images.find_template_in_image = Mock(
+            return_value=[region] if found else [], side_effect=None if found else image_error
+        )
+
+        if found:
+            assert await screen.match("template.png", timeout=0) == [{"left": 1, "top": 2, "right": 3, "bottom": 4}]
+        else:
+            with pytest.raises(image_error):
+                await screen.match("template.png", timeout=0)
+
+        screen.grab_screenshot.assert_awaited_once()
+
+    async def test_match_zero_timeout_without_a_frame_raises_timeout(self):
+        screencopy_module = pytest.importorskip("mir_ci.tests.robot.platforms.wayland.Screencopy")
+        screen = screencopy_module.Screencopy()
+
+        with pytest.raises(asyncio.TimeoutError, match="No screencopy frame"):
+            await screen.match("template.png", timeout=0)
+
+    async def test_match_waits_for_a_new_frame(self):
+        screencopy_module = pytest.importorskip("mir_ci.tests.robot.platforms.wayland.Screencopy")
+        image_error = pytest.importorskip("RPA.recognition.templates").ImageNotFoundError
+        screen = screencopy_module.Screencopy()
+        screen.frame_count = 1
+        screen.frame = MagicMock()
+        screen.connect = AsyncMock()
+        screen.grab_screenshot = AsyncMock(side_effect=lambda: (screen.frame_count, screen.frame_count))
+        screen._log_failed_match = Mock()
+        region = Mock(left=1, top=2, right=3, bottom=4)
+
+        def find_template(image, template, tolerance):
+            if image == 1:
+                raise image_error()
+            return [region]
+
+        screen._rpa_images.find_template_in_image = Mock(side_effect=find_template)
+
+        async def next_frame():
+            await asyncio.sleep(0.01)
+            with patch.object(screen, "display", None):
+                screen._frame_ready(None, 0, 0, 0)
+
+        update = asyncio.create_task(next_frame())
+        try:
+            assert await screen.match("template.png", timeout=0.1) == [{"left": 1, "top": 2, "right": 3, "bottom": 4}]
+        finally:
+            update.cancel()
+
+    async def test_match_times_out_without_reprocessing_the_same_frame(self):
+        screencopy_module = pytest.importorskip("mir_ci.tests.robot.platforms.wayland.Screencopy")
+        image_error = pytest.importorskip("RPA.recognition.templates").ImageNotFoundError
+        screen = screencopy_module.Screencopy()
+        screen.frame_count = 1
+        screen.connect = AsyncMock()
+        screen.grab_screenshot = AsyncMock(return_value=(1, "screenshot"))
+        screen._rpa_images.find_template_in_image = Mock(side_effect=image_error)
+        screen._log_failed_match = Mock()
+
+        with pytest.raises(image_error):
+            await screen.match("template.png", timeout=0.03)
+
+        screen.grab_screenshot.assert_awaited_once()
+        screen._log_failed_match.assert_called_once_with("screenshot", "template.png")
+
+    async def test_dispatch_waits_for_readable_events(self):
+        tracker = ScreencopyTracker("unused")
+        tracker.display = MagicMock()
+        client, server = socket.socketpair()
+        with client, server:
+            client.setblocking(False)
+            tracker.display.get_fd.return_value = client.fileno()
+            received = asyncio.Event()
+
+            def read():
+                client.recv(1)
+                received.set()
+
+            tracker.display.read.side_effect = read
+            with patch.object(tracker, "connected"), patch.object(tracker, "disconnected"):
+                await tracker.connect()
+                try:
+                    await asyncio.sleep(0.02)
+                    tracker.display.read.assert_not_called()
+                    server.sendall(b"x")
+                    await asyncio.wait_for(received.wait(), 1)
+                    tracker.display.dispatch.assert_called_with(block=False)
+                finally:
+                    await tracker.disconnect()
+
+    def test_frame_buffer_uses_anonymous_shared_memory(self):
+        tracker = ScreencopyTracker("unused")
+        tracker.shm = MagicMock()
+        received_fd = None
+
+        def create_pool(fd, size):
+            nonlocal received_fd
+            received_fd = fd
+            assert os.readlink(f"/proc/self/fd/{fd}").startswith("/memfd:")
+            assert os.fstat(fd).st_size == size == 32
+            return MagicMock()
+
+        tracker.shm.create_pool.side_effect = create_pool
+        tracker._frame_buffer(None, 0, 4, 2, 16)
+
+        assert received_fd is not None
+        with pytest.raises(OSError):
+            os.fstat(received_fd)
+        assert tracker.shm_data is not None
+        tracker.shm_data[0:4] = b"test"
+        assert tracker.shm_data[0:4] == b"test"
+        tracker.disconnected()
+
+    def test_frame_buffer_closes_descriptor_on_error(self):
+        tracker = ScreencopyTracker("unused")
+        tracker.shm = MagicMock()
+        received_fd = None
+
+        def create_pool(fd, size):
+            nonlocal received_fd
+            received_fd = fd
+            raise RuntimeError("pool creation failed")
+
+        tracker.shm.create_pool.side_effect = create_pool
+        with pytest.raises(RuntimeError, match="pool creation failed"):
+            tracker._frame_buffer(None, 0, 4, 2, 16)
+        assert received_fd is not None
+        with pytest.raises(OSError):
+            os.fstat(received_fd)
+        tracker.disconnected()
 
 
 @pytest.mark.self

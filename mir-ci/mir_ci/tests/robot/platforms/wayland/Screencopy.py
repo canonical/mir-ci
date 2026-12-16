@@ -47,30 +47,40 @@ class Screencopy(ScreencopyTracker):
         template.
 
         :param template: path to an image file to be used as template
-        :param timeout: timeout in seconds
+        :param timeout: timeout in seconds; zero checks the current frame once
         :return: list of matched regions
         :raises ImageNotFoundError: if no match is found within the timeout
+        :raises TimeoutError: if no frame is available within the timeout
         """
         regions = []
-        end_time = time.time() + float(timeout)
+        timeout_seconds = float(timeout)
+        end_time = time.monotonic() + timeout_seconds
         last_checked_frame_count = 0
         screenshot = None
-        while time.time() <= end_time:
-            frame_count, screenshot = await asyncio.wait_for(self.grab_screenshot(), timeout)
-            if last_checked_frame_count != frame_count:
-                last_checked_frame_count = frame_count
+        if timeout_seconds > 0:
+            await asyncio.wait_for(self.connect(), max(end_time - time.monotonic(), 0))
+        elif self.frame_count == 0:
+            raise asyncio.TimeoutError("No screencopy frame is available")
+        while last_checked_frame_count == 0 or time.monotonic() < end_time:
+            if self.frame_count <= last_checked_frame_count:
                 try:
-                    regions = self._rpa_images.find_template_in_image(
-                        screenshot,
-                        template,
-                        tolerance=self.TOLERANCE,
-                    )
-                except (RuntimeError, ValueError, ImageNotFoundError):
-                    continue
-                else:
+                    await asyncio.wait_for(self.wait_for_frame(last_checked_frame_count), end_time - time.monotonic())
+                except asyncio.TimeoutError:
+                    if screenshot is None:
+                        raise
                     break
-        else:
-            if screenshot:
+            last_checked_frame_count, screenshot = await self.grab_screenshot()
+            try:
+                regions = self._rpa_images.find_template_in_image(
+                    screenshot,
+                    template,
+                    tolerance=self.TOLERANCE,
+                )
+            except (RuntimeError, ValueError, ImageNotFoundError):
+                continue
+            break
+        if not regions:
+            if screenshot is not None:
                 self._log_failed_match(screenshot, template)
             raise ImageNotFoundError
 
@@ -92,9 +102,7 @@ class Screencopy(ScreencopyTracker):
         """
         await self.connect()
 
-        # Wait for the first frame
-        while self.frame_count == 0:
-            await asyncio.sleep(0)
+        await self.wait_for_frame()
 
         assert self.shm_data is not None, "No SHM data available"
         self.shm_data.seek(0)
