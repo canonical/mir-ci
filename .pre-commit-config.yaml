@@ -1,5 +1,6 @@
 exclude: |
   (?x)^(
+    ^\.kb/agents\.md|
     bin/.*|
     mir-ci/mir_ci/wayland/protocols/.*|
   )$
