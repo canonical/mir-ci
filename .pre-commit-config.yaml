@@ -64,6 +64,16 @@ repos:
     - --configure
     - AlignTemplatedTestCases:enabled=true
 
+- repo: https://github.com/TurtleTech-ehf/snapper
+  rev: 8981607b484dd123b5e4bec00dd6415e5725aff9  # frozen: v0.11.10
+  hooks:
+  - id: snapper
+    files: \.md$
+    exclude: ^\.kb/agents\.md$
+    args:
+    - --max-width=150
+    - --clause-breaks
+
 - repo: https://github.com/executablebooks/mdformat
   rev: 82912cdaea4fb830f751504486a7879c70526547  # frozen: 1.0.0
   hooks:
@@ -73,7 +83,6 @@ repos:
     - mdformat-beautysh
     - mdformat-gfm
     - mdformat-myst
-    exclude: ^mir-ci/readme.md$
 
 - repo: https://github.com/jackdewinter/pymarkdown
   rev: adad1d22b1c3a0b3ee44af9bcd9de89c8fbc8ee6  # frozen: v0.9.43
@@ -84,11 +93,9 @@ repos:
     args:
     - --config=.pymarkdown.json
     - fix
-    exclude: ^mir-ci/readme.md$
   - id: pymarkdown
     alias: pymarkdown-scan
     name: PyMarkdown (scan)
     args:
     - --config=.pymarkdown.json
     - scan
-    exclude: ^mir-ci/readme.md$
