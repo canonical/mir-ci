@@ -4,7 +4,7 @@ import os
 import signal
 import uuid
 from pathlib import Path
-from typing import Awaitable, Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Optional, Tuple, Union
 
 from mir_ci.interfaces.benchmarkable import Benchmarkable
 from mir_ci.lib.cgroups import Cgroup
@@ -52,7 +52,7 @@ class Program(Benchmarkable):
         self.name = self.command[0]
         self.env = env
         self.process: Optional[asyncio.subprocess.Process] = None
-        self.process_end: Optional[Awaitable[None]] = None
+        self.process_end: Optional[asyncio.Task[None]] = None
         self.send_signals_task: Optional[asyncio.Task[None]] = None
         self.cgroups_task: Optional[asyncio.Task[Cgroup]] = None
         self.output = ""
@@ -148,7 +148,8 @@ class Program(Benchmarkable):
             self.output = raw_output.decode("utf-8").strip()
 
         self.process = process
-        self.process_end = communicate()
+        # Drain output while the program runs so a full pipe cannot block it.
+        self.process_end = asyncio.create_task(communicate())
         if Path("/sys/fs/cgroup/cgroup.controllers").exists():
             self.cgroups_task = Cgroup.create(process.pid)
         return self
