@@ -2,9 +2,3 @@ self-hosted-runner:
   labels:
     - self-hosted-linux-amd64-noble-private-endpoint-medium
     - ubuntu-26.04
-
-paths:
-  .github/workflows/test.yml:
-    ignore:
-    - "shellcheck reported issue in this script: SC2086:info:7:18"
-    - "shellcheck reported issue in this script: SC2086:info:9:18"
