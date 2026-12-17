@@ -117,7 +117,6 @@ SNAPS = {
     "mesa-2404": {
         "stable": {"recipe": "mesa-2404-beta", "check-usns": False, **MESA_2404_PATHS},
         "beta": {"recipe": "mesa-2404-beta", **MESA_2404_PATHS},
-        "asahi/beta": {"recipe": "mesa-2404-asahi-beta"},
     },
     "mesa-2604": {
         "stable": {"recipe": "mesa-2604-beta", "check-usns": False, **MESA_2604_PATHS},
