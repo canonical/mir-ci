@@ -74,6 +74,9 @@ workshop run mir-ci -- lint        # pre-commit static analysis
 
 Use `workshop shell` for an interactive shell in the container.
 
+GitHub CI launches the same workshop for each test matrix entry and runs the tests under Xvfb.
+JUnit results and Robot logs are uploaded as artifacts; the self-test job also uploads coverage.
+
 ## Debug runs in GitHub Actions
 
 1. Restart a failing run with "Enable debug logging" checked.
@@ -83,3 +86,4 @@ Use `workshop shell` for an interactive shell in the container.
    Web shell: https://tmate.io/t/...
    SSH: ssh ...@xxx.tmate.io
    ```
+1. Run `workshop shell mir-ci` in the session to inspect the test container.
