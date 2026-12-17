@@ -15,7 +15,6 @@ uv pip install -e mir-ci
 
 cat << 'EOF' > ~/.profile
 unset WAYLAND_DISPLAY
-export MIR_CI_VARIANT=noble
 EOF
 
 source ~/.profile
