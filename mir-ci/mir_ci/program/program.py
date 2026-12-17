@@ -126,6 +126,7 @@ class Program(Benchmarkable):
                         "MIR_PIN_COMPOSITING_TO",
                     )
                     or k.startswith("MIR_SERVER_")
+                    or k.startswith("WAYLAND_")
                 },
                 **self.env,
             )
