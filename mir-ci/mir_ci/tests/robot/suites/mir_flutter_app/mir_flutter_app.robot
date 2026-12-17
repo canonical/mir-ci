@@ -388,13 +388,31 @@ Press Apply Button
     Move Pointer To ${pos}
     Click LEFT Button
 
+Find Anchor Dropdown Options
+    ${top}=                 VIDEO.Match             ${ANCHOR_OPTION_TOP_LEFT}                       0
+    ${bottom}=              VIDEO.Match             ${ANCHOR_OPTION_BOTTOM_RIGHT}                   0
+    # Menu options are three 48-pixel rows apart; selected field values are not.
+    Should Be Equal As Integers                     ${top}[0][left]         ${bottom}[0][left]
+    Should Be True          130 <= $bottom[0]["top"] - $top[0]["top"] <= 158
+    RETURN                  ${top}[0]               ${bottom}[0]
+
 Set Top Left Custom Positioner
     Open Custom Positioner Dialog
     Press Set Defaults Button
     Open Parent Anchor Dropdown List
-    Walk Pointer To ${ANCHOR_OPTION_TOP_LEFT}
+    ${top}                  ${bottom}=              Wait Until Keyword Succeeds
+    ...                     5s
+    ...                     0.1s
+    ...                     Find Anchor Dropdown Options
+    ${pos}=                 Get Center Of ${top}
+    Walk Pointer To ${pos}
     Click LEFT Button
     Open Child Anchor Dropdown List
-    Walk Pointer To ${ANCHOR_OPTION_BOTTOM_RIGHT}
+    ${top}                  ${bottom}=              Wait Until Keyword Succeeds
+    ...                     5s
+    ...                     0.1s
+    ...                     Find Anchor Dropdown Options
+    ${pos}=                 Get Center Of ${bottom}
+    Walk Pointer To ${pos}
     Click LEFT Button
     Press Apply Button
