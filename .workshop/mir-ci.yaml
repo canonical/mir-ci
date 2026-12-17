@@ -43,7 +43,6 @@ actions:
     cd ~/mir_ci
     python3 -m pytest --deps "$@"
     env \
-      MIR_SERVER_X11_OUTPUT=1280x1024 \
       MIR_SERVER_PLATFORM_INPUT_LIB=mir:evdev-input \
       uv run pytest --basetemp ~/pytest-temp "$@" || RET=$?
     cd ~/pytest-temp && tree -H '.' -P 'report.html' --prune -o index.html
