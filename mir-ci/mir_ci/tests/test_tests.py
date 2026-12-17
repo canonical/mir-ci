@@ -2,6 +2,7 @@ import asyncio
 import os
 import random
 import socket
+import sys
 import time
 from collections import OrderedDict
 from contextlib import suppress
@@ -176,6 +177,17 @@ class TestProgram:
         async with p:
             await p.wait()
         assert p.output == "abc - xyz"
+
+    async def test_program_drains_output_before_wait(self, capsys) -> None:
+        output_size = 1024 * 1024
+        p = Program(App([sys.executable, "-c", f"print('x' * {output_size})"]))
+        async with p:
+            assert p.process is not None
+            await asyncio.wait_for(p.process.wait(), timeout=5)
+            await p.wait()
+
+        assert p.output == "x" * output_size
+        assert "x" * output_size in capsys.readouterr().out
 
     async def test_program_can_be_waited_for(self) -> None:
         start = time.time()
