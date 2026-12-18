@@ -5,9 +5,10 @@ from typing import Collection
 
 import pytest
 from mir_ci import VARIANT
-from mir_ci.fixtures.servers import ServerCap, servers
+from mir_ci.fixtures import servers
 from mir_ci.program.app import App, AppType
 from mir_ci.program.display_server import DisplayServer
+from mir_ci.program.program import ProgramError
 from mir_ci.wayland.screencopy_tracker import ScreencopyTracker
 from mir_ci.wayland.virtual_pointer import VirtualPointer
 
@@ -51,7 +52,17 @@ def collect_assets(platform: str, resources: Collection[str], suite: str, varian
     },
 )
 @pytest.mark.env(GSETTINGS_BACKEND="keyfile")
-@pytest.mark.parametrize("server", servers(ServerCap.DRAG_AND_DROP | ServerCap.SCREENCOPY))
+@pytest.mark.parametrize(
+    "server",
+    servers.servers(
+        servers.ServerCap.DRAG_AND_DROP | servers.ServerCap.SCREENCOPY,
+        {
+            servers.miriway: {
+                "marks": (pytest.mark.xfail(reason="Top bar covering setup area", raises=ProgramError, strict=True),)
+            },
+        },
+    ),
+)
 @pytest.mark.deps(
     debs=(
         "adwaita-icon-theme-full",
