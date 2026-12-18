@@ -100,7 +100,7 @@ jobs:
         SERVER: ${{ matrix.server }}
         MARK: ${{ matrix.mark }}
       run: |
-        args=(--verbose --capture=no)
+        args=()
         if [ -n "$SERVER" ]; then args+=(-k "$SERVER"); else args+=(-k "not mir_kiosk"); fi
         if [ -n "$MARK" ]; then args+=(-m "$MARK"); fi
         if [ "$MARK" = self ]; then
