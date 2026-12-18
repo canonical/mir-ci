@@ -54,10 +54,11 @@ def collect_assets(platform: str, resources: Collection[str], suite: str, varian
 @pytest.mark.parametrize("server", servers(ServerCap.DRAG_AND_DROP | ServerCap.SCREENCOPY))
 @pytest.mark.deps(
     debs=(
+        "adwaita-icon-theme-full",
+        "fonts-ubuntu",
+        "gsettings-desktop-schemas",
         "libgirepository-2.0-dev",
         "libgtk-3-dev",
-        "fonts-ubuntu",
-        "adwaita-icon-theme-full",
     ),
     pip_pkgs=(
         ("pygobject", "gi"),
