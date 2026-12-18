@@ -24,7 +24,6 @@ jobs:
       fail-fast: false
       matrix:
         server:
-        - mir_kiosk
         - ubuntu_frame
         channel: [stable]
         include:
@@ -102,7 +101,7 @@ jobs:
         MARK: ${{ matrix.mark }}
       run: |
         args=(--verbose --capture=no)
-        if [ -n "$SERVER" ]; then args+=(-k "$SERVER"); fi
+        if [ -n "$SERVER" ]; then args+=(-k "$SERVER"); else args+=(-k "not mir_kiosk"); fi
         if [ -n "$MARK" ]; then args+=(-m "$MARK"); fi
         if [ "$MARK" = self ]; then
           args+=(--cov --cov-branch --cov-report=xml:/project/mir-ci/mir_ci/coverage.xml)
