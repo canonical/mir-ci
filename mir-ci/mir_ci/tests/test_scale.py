@@ -55,8 +55,9 @@ def collect_assets(platform: str, resources: Collection[str], suite: str, varian
 @pytest.mark.parametrize("scale", [1.0, 1.5, 2.0])
 @pytest.mark.deps(
     debs=(
-        "libgirepository-2.0-dev",
+        "gsettings-desktop-schemas",
         "gtk-4-examples",
+        "libgirepository-2.0-dev",
     ),
     pip_pkgs=(
         ("pygobject", "gi"),
