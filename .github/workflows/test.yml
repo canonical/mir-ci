@@ -11,6 +11,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
     - .github/workflows/test*yml
+    - .workshop/**
     - mir-ci/**
 
 permissions: {}
@@ -23,7 +24,6 @@ jobs:
       fail-fast: false
       matrix:
         server:
-        - mir_kiosk
         - ubuntu_frame
         channel: [stable]
         include:
@@ -32,7 +32,6 @@ jobs:
 
         - server: mir_test_tools
           channel: 22/stable
-          variant: noble/22/1024/1024x768
 
         - server: mir_test_tools
           channel: 24/edge
@@ -60,57 +59,68 @@ jobs:
     runs-on: ubuntu-26.04
 
     steps:
-    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-      with:
-        python-version: "3.15"
-
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
         lfs: true
         persist-credentials: false
 
+    - id: workshop
+      name: Launch workshop
+      uses: canonical/launch-workshop@b9e184e38f49808ced78e25de19483fe02484c46  # v1
+      with:
+        workshop: mir-ci
+
     - id: vars
       name: Determine variables
       run: |
-        PYTEST_ARGS=( --verbose --capture=no )
-        [ -n '${{ matrix.server }}' ] && PYTEST_ARGS+=( -k "${{ matrix.server }}" )
-        [ -n '${{ matrix.mark }}' ] && PYTEST_ARGS+=( -m "${{ matrix.mark }}" )
-        [ '${{ matrix.mark }}' == 'self' ] && PYTEST_ARGS+=( --cov --cov-branch --cov-report=xml )
-        echo "pytest_args=${PYTEST_ARGS[*]}" >> "$GITHUB_OUTPUT"
-
         ARTIFACT_KEY="${{ matrix.server || matrix.mark }}"
         [ -n '${{ matrix.channel }}' ] && ARTIFACT_KEY+="-$( echo "${{ matrix.channel }}" | tr / _ )"
         [ -n '${{ matrix.ppa }}' ] && ARTIFACT_KEY+="-$( echo "${{ matrix.ppa }}" | tr / _ )"
         echo "artifact_key=${ARTIFACT_KEY}" >> "$GITHUB_OUTPUT"
 
-    - name: Set up dependencies
-      working-directory: mir-ci/mir_ci
+    - name: Enable the PPA
+      if: ${{ matrix.ppa }}
       env:
-        PYTEST_ARGS: ${{ steps.vars.outputs.pytest_args }}
+        PPA: ${{ matrix.ppa }}
+      run: workshop exec -- sudo add-apt-repository --yes "ppa:$PPA"
+
+    - name: Install the server snap
+      if: ${{ matrix.channel }}
+      env:
+        SERVER: ${{ matrix.server }}
+        CHANNEL: ${{ matrix.channel }}
       run: |
-        [ -n '${{ matrix.ppa }}' ] && sudo add-apt-repository --yes --no-update "ppa:${{ matrix.ppa }}"
-        SNAP=$( echo "${{ matrix.server }}" | tr _ - )
-        [ -n '${{ matrix.channel }}' ] && sudo snap install "${SNAP}" --channel "${{ matrix.channel }}"
-        [ -x "/snap/${SNAP}/current/bin/setup.sh" ] && "/snap/${SNAP}/current/bin/setup.sh"
-        sudo apt-get update
-        sudo apt-get --yes install pkg-config libwayland-dev ffmpeg
-        pip install -e ..
-        [ '${{ matrix.mark }}' == 'self' ] && pip install pytest-cov
-        python -m pytest ${PYTEST_ARGS} --deps
+        SNAP="${SERVER//_/-}"
+        workshop exec -- sudo snap install "$SNAP" --channel "$CHANNEL"
+        # shellcheck disable=SC2016
+        workshop exec -- sh -c 'if [ -x "$1" ]; then sudo "$1"; fi' -- "/snap/$SNAP/current/bin/setup.sh"
 
     - name: Run the tests
-      working-directory: mir-ci/mir_ci
       env:
-        MIR_CI_VARIANT: ${{ matrix.variant && matrix.variant || 'noble/1024/1024x768' }}
-        PYTEST_ARGS: ${{ steps.vars.outputs.pytest_args }}
+        SERVER: ${{ matrix.server }}
+        MARK: ${{ matrix.mark }}
       run: |
-        # set up coredumps
-        ulimit -c unlimited
-        echo "/tmp/corefile-%e-%p-%t" | sudo tee /proc/sys/kernel/core_pattern
+        args=(--verbose --capture=no)
+        if [ -n "$SERVER" ]; then args+=(-k "$SERVER"); else args+=(-k "not mir_kiosk"); fi
+        if [ -n "$MARK" ]; then args+=(-m "$MARK"); fi
+        if [ "$MARK" = self ]; then
+          args+=(--cov --cov-branch --cov-report=xml:/project/mir-ci/mir_ci/coverage.xml)
+        fi
+        args+=("--junitxml=/project/mir-ci/mir_ci/junit-${SERVER:-$MARK}.xml")
+        workshop run mir-ci -- test "${args[@]}"
 
-        sudo systemd-run --uid 1001 -p Environment=XDG_SESSION_TYPE=wayland -p PAMName=login -p TTYPath=/dev/tty1 -- tail -f /dev/null
-
-        python -m pytest ${PYTEST_ARGS} --junitxml="junit-${{ matrix.server || matrix.mark }}.xml"
+    - name: Collect test logs
+      if: ${{ !cancelled() && steps.workshop.outcome == 'success' }}
+      run: |
+        # shellcheck disable=SC2016
+        workshop exec -- sh -c '
+          set -e
+          mkdir -p /project/test-artifacts
+          if [ -d "$HOME/pytest-temp" ]; then
+            cd "$HOME/pytest-temp"
+            find . -type f -name log.html -exec cp --parents -t /project/test-artifacts -- {} +
+          fi
+        '
 
     - name: Upload test results
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -119,7 +129,7 @@ jobs:
         name: test-results-${{ steps.vars.outputs.artifact_key }}
         path: |
           mir-ci/mir_ci/junit-*.xml
-          /tmp/pytest-of-*/*-current/**/log.html
+          test-artifacts/**/log.html
 
     - if: ${{ matrix.mark == 'self' }}
       name: Upload coverage data
@@ -129,19 +139,6 @@ jobs:
         directory: mir-ci/mir_ci
         fail_ci_if_error: true
         verbose: true
-
-    - if: ${{ failure() }}
-      name: Collect any core dumps
-      run: |
-        sudo find /tmp/ -name corefile-* -exec chown $UID {} \; -exec mv -v {} . \;
-
-    - if: ${{ failure() }}
-      name: Upload any core dumps
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-      with:
-        name: core-dumps-${{ steps.vars.outputs.artifact_key }}
-        path: corefile-*
-        if-no-files-found: ignore
 
     - if: ${{ failure() && runner.debug }}
       name: Setup tmate session

@@ -11,7 +11,7 @@ if [ ! -d "$HOME/mir-ci-venv" ]; then
   source "${UV_PROJECT_ENVIRONMENT}/bin/activate"
 fi
 
-uv pip install -e mir-ci
+uv pip install -e mir-ci pytest-cov pytest-repeat
 
 cat << 'EOF' > ~/.profile
 unset WAYLAND_DISPLAY
