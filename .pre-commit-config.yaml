@@ -12,7 +12,7 @@ repos:
   - id: check-yaml
   - id: check-added-large-files
 - repo: https://github.com/zizmorcore/zizmor-pre-commit
-  rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
+  rev: a8821fe59d8acea05adef9c37bbe982230518200  # frozen: v1.34.0
   hooks:
   - id: zizmor
     args:
@@ -41,7 +41,7 @@ repos:
   - id: isort
     args: [-l, "120", --profile, black]
 - repo: https://github.com/pre-commit/mirrors-mypy
-  rev: ad26ebfa797fcb9b8f83275937c1c1d6e126719c  # frozen: v2.4.1
+  rev: 43728187883193f21b390f1d150b9e4c032f167a  # frozen: v2.5.0
   hooks:
   - id: mypy
     additional_dependencies:
